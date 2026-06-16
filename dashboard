@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pilates Class Builder</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF7F2',
+            sand: '#F0EBE3',
+            warmgray: '#E8E4DE',
+            charcoal: '#2D2D2D',
+            accent: '#A67C52',
+            accentLight: '#C9A87C',
+          },
+          fontFamily: {
+            display: ['Fraunces', 'serif'],
+            sans: ['DM Sans', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg: #FAF7F2;
+      --fg: #2D2D2D;
+      --muted: #8A8A8A;
+      --accent: #A67C52;
+      --card: #FFFFFF;
+      --border: #E8E4DE;
+    }
+    
+    * { box-sizing: border-box; }
+    
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    
+    .font-display { font-family: 'Fraunces', serif; }
+    
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D1CCC4; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #B5AFA7; }
+    
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    
+    .animate-fadeIn { animation: fadeIn 0.4s ease-out forwards; }
+    .animate-slideIn { animation: slideIn 0.3s ease-out forwards; }
+    
+    .stagger-1 { animation-delay: 0.05s; }
+    .stagger-2 { animation-delay: 0.1s; }
+    .stagger-3 { animation-delay: 0.15s; }
+    .stagger-4 { animation-delay: 0.2s; }
+    
+    /* Drag and drop */
+    .dragging { opacity: 0.5; transform: scale(0.98); }
+    .drag-over { border-color: var(--accent) !important; background: rgba(166, 124, 82, 0.05); }
+    
+    /* Exercise card */
+    .exercise-card {
+      transition: all 0.2s ease;
+    }
+    .exercise-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    }
+    
+    /* Time indicator */
+    .time-ring {
+      transition: stroke-dashoffset 0.5s ease;
+    }
+    
+    /* Modal */
+    .modal-backdrop {
+      backdrop-filter: blur(4px);
+    }
+    
+    /* Button hover */
+    .btn-primary {
+      transition: all 0.2s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(166, 124, 82, 0.3);
+    }
+    
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+    
+    /* Print styles for PDF */
+    @media print {
+      body { background: white; }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Header -->
+  <header class="fixed top-0 left-0 right-0 z-50 bg-cream/80 backdrop-blur-md border-b border-warmgray">
+    <div class="max-w-[1800px] mx-auto px-4 md:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-charcoal flex items-center justify-center">
+          <svg class="w-6 h-6 text-cream" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            <circle cx="12" cy="12" r="9" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <h1 class="font-display text-xl md:text-2xl font-semibold tracking-tight">Pilates Class Builder</h1>
+      </div>
+      
+      <div class="flex items-center gap-3">
+        <button id="exportBtn" class="hidden md:flex items-center gap-2 px-4 py-2 bg-charcoal text-cream rounded-lg font-medium text-sm btn-primary">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
+          </svg>
+          Exportar PDF
+        </button>
+        <button id="saveBtn" class="flex items-center gap-2 px-4 py-2 bg-accent text-white rounded-lg font-medium text-sm btn-primary">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
+          </svg>
+          <span class="hidden sm:inline">Guardar Clase</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="pt-16 min-h-screen">
+    <div class="flex flex-col lg:flex-row h-[calc(100vh-4rem)]">
+      
+      <!-- Column 1: Exercise Library -->
+      <div class="w-full lg:w-1/4 border-b lg:border-b-0 lg:border-r border-warmgray bg-white flex flex-col">
+        <div class="p-4 border-b border-warmgray">
+          <input type="text" id="searchInput" placeholder="Buscar ejercicios..." 
+            class="w-full px-4 py-3 bg-sand/50 rounded-xl border-0 focus:outline-none focus:ring-2 focus:ring-accent/30 placeholder:text-charcoal/40 text-sm">
+          
+          <div class="flex gap-2 mt-3 overflow-x-auto pb-1 -mx-1 px-1">
+            <button class="filter-btn active px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all" data-category="all">Todos</button>
+            <button class="filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all" data-category="calentamiento">Calentamiento</button>
+            <button class="filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all" data-category="abdominales">Abdominales</button>
+            <button class="filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all" data-category="columna">Columna</button>
+            <button class="filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all" data-category="piernas">Piernas</button>
+            <button class="filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all" data-category="extension">Extension</button>
+            <button class="filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all" data-category="equilibrio">Equilibrio</button>
+            <button class="filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all" data-category="avanzados">Avanzados</button>
+            <button class="filter-btn px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all" data-category="elongacion">Elongacion</button>
+          </div>
+        </div>
+        
+        <div id="exerciseLibrary" class="flex-1 overflow-y-auto p-4 space-y-3">
+          <!-- Exercises will be rendered here -->
+        </div>
+      </div>
+      
+      <!-- Column 2: Class Builder -->
+      <div class="w-full lg:w-1/2 flex flex-col bg-cream">
+        <div class="p-4 md:p-6 border-b border-warmgray bg-white">
+          <input type="text" id="className" placeholder="Nombre de la clase..." 
+            class="font-display text-xl md:text-2xl font-semibold bg-transparent border-0 focus:outline-none placeholder:text-charcoal/30 w-full">
+          
+          <!-- Time Summary -->
+          <div class="flex flex-wrap gap-4 mt-4">
+            <div class="flex items-center gap-3 px-4 py-2 bg-amber-50 rounded-xl">
+              <div class="w-2 h-2 rounded-full bg-amber-400"></div>
+              <div>
+                <p class="text-xs text-amber-700 font-medium">Entrada en Calor</p>
+                <p class="text-sm font-semibold text-amber-900"><span id="warmupTime">0</span> / 10 min</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 px-4 py-2 bg-rose-50 rounded-xl">
+              <div class="w-2 h-2 rounded-full bg-rose-400"></div>
+              <div>
+                <p class="text-xs text-rose-700 font-medium">Parte Principal</p>
+                <p class="text-sm font-semibold text-rose-900"><span id="mainTime">0</span> / 30 min</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 px-4 py-2 bg-teal-50 rounded-xl">
+              <div class="w-2 h-2 rounded-full bg-teal-400"></div>
+              <div>
+                <p class="text-xs text-teal-700 font-medium">Elongacion</p>
+                <p class="text-sm font-semibold text-teal-900"><span id="stretchTime">0</span> / 10 min</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 px-4 py-2 bg-neutral-100 rounded-xl ml-auto">
+              <svg class="w-5 h-5 text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div>
+                <p class="text-xs text-neutral-600 font-medium">Total</p>
+                <p class="text-sm font-semibold text-charcoal"><span id="totalTime">0</span> / 50 min</p>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Progress Bar -->
+          <div class="mt-4 h-2 bg-warmgray rounded-full overflow-hidden flex">
+            <div id="warmupBar" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
+            <div id="mainBar" class="h-full bg-rose-400 transition-all duration-300" style="width: 0%"></div>
+            <div id="stretchBar" class="h-full bg-teal-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        
+        <div id="classBuilder" class="flex-1 overflow-y-auto p-4 md:p-6">
+          <div id="classSections">
+            <!-- Warmup Section -->
+            <div class="mb-6">
+              <div class="flex items-center gap-2 mb-3">
+                <div class="w-3 h-3 rounded-full bg-amber-400"></div>
+                <h3 class="font-display font-semibold text-lg">Entrada en Calor</h3>
+                <span class="text-sm text-muted ml-auto">10 minutos</span>
+              </div>
+              <div id="warmupSection" class="min-h-[80px] bg-amber-50/50 rounded-xl border-2 border-dashed border-amber-200 p-3 transition-all" 
+                   data-section="warmup">
+                <p class="text-center text-amber-600/60 text-sm py-4">Arrastra ejercicios aqui</p>
+              </div>
+            </div>
+            
+            <!-- Main Section -->
+            <div class="mb-6">
+              <div class="flex items-center gap-2 mb-3">
+                <div class="w-3 h-3 rounded-full bg-rose-400"></div>
+                <h3 class="font-display font-semibold text-lg">Parte Principal</h3>
+                <span class="text-sm text-muted ml-auto">30 minutos</span>
+              </div>
+              <div id="mainSection" class="min-h-[120px] bg-rose-50/50 rounded-xl border-2 border-dashed border-rose-200 p-3 transition-all"
+                   data-section="main">
+                <p class="text-center text-rose-600/60 text-sm py-4">Arrastra ejercicios aqui</p>
+              </div>
+            </div>
+            
+            <!-- Stretch Section -->
+            <div class="mb-6">
+              <div class="flex items-center gap-2 mb-3">
+                <div class="w-3 h-3 rounded-full bg-teal-400"></div>
+                <h3 class="font-display font-semibold text-lg">Elongacion</h3>
+                <span class="text-sm text-muted ml-auto">10 minutos</span>
+              </div>
+              <div id="stretchSection" class="min-h-[80px] bg-teal-50/50 rounded-xl border-2 border-dashed border-teal-200 p-3 transition-all"
+                   data-section="stretch">
+                <p class="text-center text-teal-600/60 text-sm py-4">Arrastra ejercicios aqui</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Column 3: Exercise Detail -->
+      <div class="w-full lg:w-1/4 border-t lg:border-t-0 lg:border-l border-warmgray bg-white flex flex-col">
+        <div id="exerciseDetail" class="flex-1 overflow-y-auto p-6">
+          <div class="flex flex-col items-center justify-center h-full text-center">
+            <div class="w-20 h-20 rounded-2xl bg-sand flex items-center justify-center mb-4">
+              <svg class="w-10 h-10 text-charcoal/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672L13.684 16.6m0 0l-2.51 2.225.569-9.47 5.227 7.917-3.286-.672zM12 2.25V4.5m5.834.166l-1.591 1.591M20.25 10.5H18M7.757 14.743l-1.59 1.59M6 10.5H3.75m4.007-4.243l-1.59-1.59" />
+              </svg>
+            </div>
+            <p class="text-charcoal/40 font-medium">Selecciona un ejercicio</p>
+            <p class="text-charcoal/30 text-sm mt-1">para ver sus detalles</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Mobile Export Button -->
+  <button id="exportBtnMobile" class="md:hidden fixed bottom-20 right-4 w-12 h-12 bg-charcoal text-cream rounded-full shadow-lg flex items-center justify-center z-40">
+    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
+    </svg>
+  </button>
+
+  <!-- Saved Classes Modal -->
+  <div id="savedModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-charcoal/40 modal-backdrop" id="modalBackdrop"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl transform transition-transform duration-300 translate-x-full" id="modalContent">
+      <div class="p-6 border-b border-warmgray flex items-center justify-between">
+        <h2 class="font-display text-xl font-semibold">Clases Guardadas</h2>
+        <button id="closeModal" class="w-10 h-10 rounded-xl hover:bg-sand flex items-center justify-center transition-colors">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="savedClassesList" class="p-4 overflow-y-auto" style="max-height: calc(100vh - 100px);">
+        <!-- Saved classes will be rendered here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 px-6 py-3 bg-charcoal text-cream rounded-xl shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+    <span id="toastMessage">Mensaje</span>
+  </div>
+
+  <script>
+    // ========================================
+    // EXERCISE DATABASE
+    // ========================================
+    const exercises = [
+      // CALENTAMIENTO
+      {
+        id: 1, nombre: "Respiracion Costal", categoria: "calentamiento", nivel: "Principiante",
+        duracion: 3, musculos: ["Diafragma", "Intercostales"],
+        descripcion: "Ejercicio de respiracion profunda para oxigenar el cuerpo y preparar la mente.",
+        instrucciones: "Acuestese boca arriba con las rodillas flexionadas. Coloque las manos sobre las costillas laterales. Inhale profundamente sintiendo como se expanden las costillas hacia los lados. Exhale completamente sintiendo como se acercan. Repita 8-10 veces.",
+        imagen: "breathing"
+      },
+      {
+        id: 2, nombre: "Pelvic Tilt", categoria: "calentamiento", nivel: "Principiante",
+        duracion: 2, musculos: ["Abdominales bajos", "Lumbar"],
+        descripcion: "Movimiento suave para movilizar la columna lumbar y activar el core.",
+        instrucciones: "Acuestese boca arriba con rodillas flexionadas y pies apoyados. Exhale y lleve el ombligo hacia la columna, aplanando la zona lumbar contra el suelo. Inhale vuelva a la posicion neutra. Repita 10 veces.",
+        imagen: "pelvic-tilt"
+      },
+      {
+        id: 3, nombre: "Cat-Cow", categoria: "calentamiento", nivel: "Principiante",
+        duracion: 2, musculos: ["Columna vertebral", "Abdominales"],
+        descripcion: "Movimiento fluido para movilizar toda la columna en posicion de cuatro apoyos.",
+        instrucciones: "En cuatro apoyos, inhale y arquee la espalda bajando el vientre (Cow). Exhale y redondee la espalda hacia arriba llevando el menton al pecho (Cat). Fluya suavemente entre ambas posiciones.",
+        imagen: "cat-cow"
+      },
+      {
+        id: 4, nombre: "Circles de Cadera", categoria: "calentamiento", nivel: "Principiante",
+        duracion: 2, musculos: ["Cadera", "Gluteos"],
+        descripcion: "Movilizacion articular de la cadera en posicion de cuatro apoyos.",
+        instrucciones: "En cuatro apoyos, levante una rodilla y trace circulos amplios con la cadera. Haga circulos en ambas direcciones. Mantenga los hombros estables.",
+        imagen: "hip-circles"
+      },
+      {
+        id: 5, nombre: "Neck Rolls", categoria: "calentamiento", nivel: "Principiante",
+        duracion: 2, musculos: ["Cuello", "Trapecios"],
+        descripcion: "Liberacion de tension cervical con movimientos suaves.",
+        instrucciones: "Sentado o de pie con columna erguida. Deje caer la cabeza hacia adelante y ruede suavemente de lado a lado. No fuerce el rango de movimiento. Respire naturalmente.",
+        imagen: "neck-rolls"
+      },
+      
+      // ABDOMINALES
+      {
+        id: 6, nombre: "The Hundred", categoria: "abdominales", nivel: "Intermedio",
+        duracion: 3, musculos: ["Recto abdominal", "Oblicuos", "Transverso"],
+        descripcion: "Ejercicio clasico de Pilates que fortalece el core y mejora la resistencia.",
+        instrucciones: "Acuestese boca arriba, eleve cabeza y hombros, extienda piernas a 45 grados. Bombee los brazos arriba y abajo respirando en 5 tiempos y exhalando en 5. Complete 100 bombeos.",
+        imagen: "hundred"
+      },
+      {
+        id: 7, nombre: "Roll Up", categoria: "abdominales", nivel: "Intermedio",
+        duracion: 4, musculos: ["Recto abdominal", "Flexores de cadera"],
+        descripcion: "Fortalecimiento abdominal profundo con articulacion segmentaria de la columna.",
+        instrucciones: "Acuestese boca arriba con brazos extendidos atras de la cabeza. Inhale, lleve el menton al pecho y enrol la columna vertebra por vertebra hasta sentarse. Exhale y vuelva a bajar con control.",
+        imagen: "roll-up"
+      },
+      {
+        id: 8, nombre: "Criss Cross", categoria: "abdominales", nivel: "Intermedio",
+        duracion: 3, musculos: ["Oblicuos", "Recto abdominal"],
+        descripcion: "Trabajo de oblicuos con rotacion y coordinacion.",
+        instrucciones: "Acuestese boca arriba, manos detras de la cabeza. Eleve cabeza y hombros, lleve el codo derecho hacia la rodilla izquierda mientras extiende la pierna derecha. Alterne lados con control.",
+        imagen: "criss-cross"
+      },
+      {
+        id: 9, nombre: "Teaser", categoria: "abdominales", nivel: "Avanzado",
+        duracion: 3, musculos: ["Recto abdominal", "Psoas", "Cuadriceps"],
+        descripcion: "Ejercicio avanzado de balance y fuerza abdominal integral.",
+        instrucciones: "Acuestese boca arriba con brazos extendidos atras. Eleve piernas y tronco simultaneamente alcanzando los dedos de los pies. Mantenga el balance y baje con control.",
+        imagen: "teaser"
+      },
+      {
+        id: 10, nombre: "Double Leg Stretch", categoria: "abdominales", nivel: "Intermedio",
+        duracion: 3, musculos: ["Recto abdominal", "Transverso"],
+        descripcion: "Desafio de estabilidad central con movimiento de extremidades.",
+        instrucciones: "Acuestese con rodillas al pecho y manos sobre ellas. Inhale y extienda brazos atras y piernas adelante a 45 grados. Exhale y rode las rodillas de nuevo. Mantenga la espalda baja plana.",
+        imagen: "double-leg"
+      },
+      {
+        id: 11, nombre: "Scissors", categoria: "abdominales", nivel: "Intermedio",
+        duracion: 3, musculos: ["Abdominales", "Isquiotibiales"],
+        descripcion: "Fortalecimiento abdominal con estiramiento de isquiotibiales.",
+        instrucciones: "Acuestese boca arriba con piernas al techo. Eleve cabeza y hombros, tome una pierna y tire hacia usted mientras la otra baja hacia el suelo. Alterne con ritmo dinámico.",
+        imagen: "scissors"
+      },
+      
+      // COLUMNA
+      {
+        id: 12, nombre: "Spine Stretch Forward", categoria: "columna", nivel: "Principiante",
+        duracion: 3, musculos: ["Columna", "Isquiotibiales", "Abdominales"],
+        descripcion: "Estiramiento de la espalda y hamstrings con articulacion vertebral.",
+        instrucciones: "Sentado con piernas separadas al ancho de caderas, brazos al frente. Exhale y enrol la columna hacia adelante vertebra por vertebra. Inhale y desenrole volviendo a sentarse.",
+        imagen: "spine-stretch"
+      },
+      {
+        id: 13, nombre: "Saw", categoria: "columna", nivel: "Intermedio",
+        duracion: 3, musculos: ["Oblicuos", "Columna", "Isquiotibiales"],
+        descripcion: "Rotacion y flexion lateral de la columna con estiramiento.",
+        instrucciones: "Sentado con brazos en T, rote hacia la derecha y lleve la mano izquierda hacia el pie derecho como si serrara. Alterne lados con fluidez y control.",
+        imagen: "saw"
+      },
+      {
+        id: 14, nombre: "Spine Twist", categoria: "columna", nivel: "Intermedio",
+        duracion: 3, musculos: ["Oblicuos", "Rotadores de columna"],
+        descripcion: "Rotacion de columna sentado con activacion del core.",
+        instrucciones: "Sentado con brazos en T, inhale gire hacia la derecha, exhale gire mas. Vuelva al centro y repita hacia la izquierda. Mantenga caderas estables.",
+        imagen: "spine-twist"
+      },
+      {
+        id: 15, nombre: "Mermaid", categoria: "columna", nivel: "Principiante",
+        duracion: 3, musculos: ["Oblicuos", "Cuadrado lumbar", "Dorsal ancho"],
+        descripcion: "Estiramiento lateral profundo de toda la musculatura lateral del tronco.",
+        instrucciones: "Sentado con una pierna flexionada, eleve el brazo y estire hacia el lado opuesto sintiendo el estiramiento desde la cadera hasta la axila. Mantenga 30 segundos cada lado.",
+        imagen: "mermaid"
+      },
+      {
+        id: 16, nombre: "Open Book", categoria: "columna", nivel: "Principiante",
+        duracion: 3, musculos: ["Rotadores", "Pectorales", "Columna torácica"],
+        descripcion: "Movilidad toracica con rotacion suave.",
+        instrucciones: "Acuestese de lado con rodillas flexionadas y brazos extendidos al frente. Rote el tronco abriendo el brazo superior hacia atras siguiendo la mano con la mirada. Vuelva con control.",
+        imagen: "open-book"
+      },
+      
+      // PIERNAS Y GLUTEOS
+      {
+        id: 17, nombre: "Single Leg Circle", categoria: "piernas", nivel: "Intermedio",
+        duracion: 3, musculos: ["Psoas", "Abdominales", "Cadera"],
+        descripcion: "Movilidad de cadera con estabilizacion del core.",
+        instrucciones: "Acuestese boca arriba con una pierna al techo. Trace circulos con la pierna manteniendo las caderas completamente estables. Haga circulos en ambas direcciones.",
+        imagen: "leg-circles"
+      },
+      {
+        id: 18, nombre: "Side Kick", categoria: "piernas", nivel: "Intermedio",
+        duracion: 4, musculos: ["Gluteo medio", "Abductores", "Oblicuos"],
+        descripcion: "Fortalecimiento de gluteos y musculatura lateral de cadera.",
+        instrucciones: "Acuestese de lado, pierna superior extendida a la altura de la cadera. Flexione el pie y lleve la pierna adelante y atras con control. Mantenga el tronco estable.",
+        imagen: "side-kick"
+      },
+      {
+        id: 19, nombre: "Clamshell", categoria: "piernas", nivel: "Principiante",
+        duracion: 3, musculos: ["Gluteo medio", "Piriforme"],
+        descripcion: "Activacion de gluteos en posicion lateral.",
+        instrucciones: "Acuestese de lado con rodillas flexionadas. Mantenga los pies juntos y abra la rodilla superior activando el gluteo. Vuelva con control. No rote la pelvis.",
+        imagen: "clamshell"
+      },
+      {
+        id: 20, nombre: "Bridge", categoria: "piernas", nivel: "Principiante",
+        duracion: 3, musculos: ["Gluteos", "Isquiotibiales", "Lumbar"],
+        descripcion: "Fortalecimiento de cadena posterior y estabilizacion lumbar.",
+        instrucciones: "Acuestese boca arriba con rodillas flexionadas. Exhale y eleve la cadera creando una linea recta desde hombros a rodillas. Mantenga 5 segundos y baje con control.",
+        imagen: "bridge"
+      },
+      {
+        id: 21, nombre: "Single Leg Bridge", categoria: "piernas", nivel: "Intermedio",
+        duracion: 4, musculos: ["Gluteos", "Isquiotibiales", "Core"],
+        descripcion: "Variante unilateral del bridge para mayor desafio.",
+        instrucciones: "En posicion de bridge, extienda una pierna al techo. Eleve y baje la cadera manteniendo las caderas niveladas. Complete todas las repeticiones antes de cambiar de lado.",
+        imagen: "single-bridge"
+      },
+      {
+        id: 22, nombre: "Heel Beats", categoria: "piernas", nivel: "Intermedio",
+        duracion: 2, musculos: ["Gluteos", "Abdominales bajos"],
+        descripcion: "Trabajo de gluteos en posicion prona.",
+        instrucciones: "Acuestese boca abajo con piernas extendidas. Eleve las piernas ligeramente y bata los talones juntos y aparte rapidamente. Mantenga el abdomen activado.",
+        imagen: "heel-beats"
+      },
+      
+      // EXTENSION
+      {
+        id: 23, nombre: "Swan Prep", categoria: "extension", nivel: "Principiante",
+        duracion: 3, musculos: ["Extensadores de espalda", "Gluteos", "Deltoides"],
+        descripcion: "Extension dorsal suave para fortalecer la espalda.",
+        instrucciones: "Acuestese boca abajo con manos bajo los hombros. Inhale y eleve el pecho del suelo usando los musculos de la espalda, no empujando con las manos. Mantenga el cuello largo.",
+        imagen: "swan-prep"
+      },
+      {
+        id: 24, nombre: "Swan Dive", categoria: "extension", nivel: "Avanzado",
+        duracion: 3, musculos: ["Extensadores de espalda", "Gluteos", "Abdominales"],
+        descripcion: "Extension dorsal dinamica con balanceo.",
+        instrucciones: "Desde la extension dorsal completa, eleve brazos y piernas del suelo. Balancee adelante y atras manteniendo la forma de arco. Use el core para controlar el movimiento.",
+        imagen: "swan-dive"
+      },
+      {
+        id: 25, nombre: "Single Leg Kick", categoria: "extension", nivel: "Intermedio",
+        duracion: 3, musculos: ["Isquiotibiales", "Gluteos", "Extensadores"],
+        descripcion: "Fortalecimiento de isquiotibiales en extension dorsal.",
+        instrucciones: "Apoyado en antebrazos en extension dorsal, flexione una rodilla llevando el talon hacia el gluteo con dos pulsaciones. Alterne piernas manteniendo las caderas estables.",
+        imagen: "single-kick"
+      },
+      {
+        id: 26, nombre: "Double Leg Kick", categoria: "extension", nivel: "Intermedio",
+        duracion: 3, musculos: ["Isquiotibiales", "Extensadores de espalda"],
+        descripcion: "Trabajo bilateral de isquiotibiales con extension.",
+        instrucciones: "Acuestese boca abajo, mejilla apoyada, manos en la espalda baja. Flexione ambas rodillas hacia los gluteos tres veces, luego extienda brazos y piernas elevando el pecho.",
+        imagen: "double-kick"
+      },
+      {
+        id: 27, nombre: "Swimming", categoria: "extension", nivel: "Intermedio",
+        duracion: 3, musculos: ["Espalda", "Gluteos", "Hombros"],
+        descripcion: "Extension opuesta de brazos y piernas con coordinacion.",
+        instrucciones: "Boca abajo, eleve brazo derecho y pierna izquierda, luego alterne en movimiento continuo como si nadara. Mantenga la mirada al suelo y el cuello relajado.",
+        imagen: "swimming"
+      },
+      
+      // EQUILIBRIO
+      {
+        id: 28, nombre: "Standing Balance", categoria: "equilibrio", nivel: "Principiante",
+        duracion: 2, musculos: ["Estabilizadores de tobillo", "Gluteo medio", "Core"],
+        descripcion: "Equilibrio estatico en bipedestacion sobre una pierna.",
+        instrucciones: "De pie, transfiera el peso a una pierna y eleve la otra. Mantenga la posicion con las manos en la cadera o extendidas. Active el core y el gluteo de apoyo.",
+        imagen: "standing-balance"
+      },
+      {
+        id: 29, nombre: "Tree Pose", categoria: "equilibrio", nivel: "Intermedio",
+        duracion: 2, musculos: ["Estabilizadores", "Gluteos", "Abductores"],
+        descripcion: "Postura de equilibrio con apertura de cadera.",
+        instrucciones: "De pie, coloque la planta del pie en el muslo interno de la pierna opuesta. Lleve las manos al pecho o elevadas. Mantenga la cadera nivelada y el core activo.",
+        imagen: "tree-pose"
+      },
+      {
+        id: 30, nombre: "Side Lift", categoria: "equilibrio", nivel: "Intermedio",
+        duracion: 3, musculos: ["Gluteo medio", "Oblicuos", "Abductores"],
+        descripcion: "Equilibrio lateral con elevacion de pierna.",
+        instrucciones: "Apoyado sobre una pierna, inclinese lateralmente y eleve la pierna libre hacia el lado. Mantenga el equilibrio con el core activo. Use los brazos para estabilizar.",
+        imagen: "side-lift"
+      },
+      
+      // AVANZADOS
+      {
+        id: 31, nombre: "Roll Over", categoria: "avanzados", nivel: "Avanzado",
+        duracion: 3, musculos: ["Abdominales", "Espalda", "Flexores de cadera"],
+        descripcion: "Movimiento avanzado de control abdominal y flexibilidad de espalda.",
+        instrucciones: "Acuestese boca arriba con brazos a los lados. Eleve las piernas al techo y lleve las caderas sobre los hombros. Separe las piernas y enrol la columna para bajar.",
+        imagen: "roll-over"
+      },
+      {
+        id: 32, nombre: "Jackknife", categoria: "avanzados", nivel: "Avanzado",
+        duracion: 3, musculos: ["Abdominales", "Extensadores de espalda", "Hombros"],
+        descripcion: "Inversion avanzada con extension de piernas.",
+        instrucciones: "Desde acostado, eleve piernas y cadera hacia el cielo en inversion. Extienda las piernas hacia arriba creando una linea recta. Baje con control vertebral.",
+        imagen: "jackknife"
+      },
+      {
+        id: 33, nombre: "Control Balance", categoria: "avanzados", nivel: "Avanzado",
+        duracion: 3, musculos: ["Abdominales", "Espalda", "Equilibrio"],
+        descripcion: "Transicion avanzada entre inversion y equilibrio.",
+        instrucciones: "Desde roll over, extienda una pierna al techo y la otra paralela al suelo. Alterne manteniendo el control del core y la estabilidad de hombros.",
+        imagen: "control-balance"
+      },
+      {
+        id: 34, nombre: "Boomerang", categoria: "avanzados", nivel: "Avanzado",
+        duracion: 4, musculos: ["Abdominales", "Espalda", "Isquiotibiales"],
+        descripcion: "Secuencia fluida de movimientos avanzados integrados.",
+        instrucciones: "Combine roll over con teaser y apertura de piernas. Fluya entre las posiciones con control absoluto del core. Respire coordinadamente.",
+        imagen: "boomerang"
+      },
+      
+      // ELONGACION
+      {
+        id: 35, nombre: "Hamstring Stretch", categoria: "elongacion", nivel: "Principiante",
+        duracion: 3, musculos: ["Isquiotibiales"],
+        descripcion: "Estiramiento profundo de la parte posterior del muslo.",
+        instrucciones: "Acuestese boca arriba con una pierna al techo. Use una banda o toalla sobre el arco del pie. Tire suavemente hacia usted sintiendo el estiramiento en la parte posterior del muslo.",
+        imagen: "hamstring-stretch"
+      },
+      {
+        id: 36, nombre: "Hip Flexor Stretch", categoria: "elongacion", nivel: "Principiante",
+        duracion: 3, musculos: ["Psoas", "Ilíaco", "Cuadriceps"],
+        descripcion: "Apertura de cadera y estiramiento de flexores.",
+        instrucciones: "En posicion de zancada baja, asegurese de que la rodilla delantera no pase los dedos del pie. Baje la cadera hacia el suelo sintiendo el estiramiento en la ingle del lado atrasado.",
+        imagen: "hip-flexor"
+      },
+      {
+        id: 37, nombre: "Piriformis Stretch", categoria: "elongacion", nivel: "Principiante",
+        duracion: 3, musculos: ["Piriforme", "Gluteos"],
+        descripcion: "Liberacion del musculo piriforme y gluteos profundos.",
+        instrucciones: "Acuestese boca arriba con rodillas flexionadas. Cruce un tobillo sobre la rodilla opuesta y pase las manos por detras del muslo para tirar hacia el pecho.",
+        imagen: "piriformis"
+      },
+      {
+        id: 38, nombre: "Childs Pose", categoria: "elongacion", nivel: "Principiante",
+        duracion: 3, musculos: ["Espalda baja", "Hombros", "Cadera"],
+        descripcion: "Postura de reposo y estiramiento suave de toda la espalda.",
+        instrucciones: "Desde cuatro apoyos, lleve las caderas hacia los talones y extienda los brazos al frente. Deje caer la frente al suelo y respire profundamente en la espalda baja.",
+        imagen: "childs-pose"
+      },
+      {
+        id: 39, nombre: "Spine Twist Stretch", categoria: "elongacion", nivel: "Principiante",
+        duracion: 2, musculos: ["Columna", "Oblicuos", "Gluteos"],
+        descripcion: "Estiramiento rotacional de la columna en supino.",
+        instrucciones: "Acuestese boca arriba con brazos en T. Lleve las rodillas hacia un lado mirando al lado opuesto. Mantenga los hombros en el suelo y respire en el estiramiento.",
+        imagen: "twist-stretch"
+      },
+      {
+        id: 40, nombre: "Full Body Stretch", categoria: "elongacion", nivel: "Principiante",
+        duracion: 2, musculos: ["Cuerpo completo"],
+        descripcion: "Estiramiento final integrado de todo el cuerpo.",
+        instrucciones: "Acuestese boca arriba, extienda brazos sobre la cabeza y piernas largas. Estire como si quisiera tocar las esquinas opuestas de la habitacion. Respire profundo.",
+        imagen: "full-stretch"
+      }
+    ];
+
+    // ========================================
+    // SVG ILLUSTRATIONS
+    // ========================================
+    const exerciseIllustrations = {
+      'breathing': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <ellipse cx="50" cy="55" rx="25" ry="8" fill="none" stroke="#A67C52" stroke-width="1.5"/>
+        <circle cx="50" cy="50" r="15" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M35 50 Q50 35 65 50" fill="none" stroke="#2D2D2D" stroke-width="1"/>
+        <path d="M35 50 Q50 65 65 50" fill="none" stroke="#2D2D2D" stroke-width="1" stroke-dasharray="2,2"/>
+        <circle cx="50" cy="50" r="3" fill="#A67C52"/>
+        <line x1="50" y1="65" x2="50" y2="85" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 85 Q35 88 32 82" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 85 Q65 88 68 82" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+      </svg>`,
+      'pelvic-tilt': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <ellipse cx="50" cy="75" rx="30" ry="8" fill="#F0EBE3"/>
+        <circle cx="50" cy="35" r="8" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 43 L50 55" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 55 Q40 58 38 70" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 55 Q60 58 62 70" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M38 70 Q35 72 30 68" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M62 70 Q65 72 70 68" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M35 72 Q50 68 65 72" fill="none" stroke="#A67C52" stroke-width="1" stroke-dasharray="2,2"/>
+      </svg>`,
+      'cat-cow': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <circle cx="70" cy="40" r="7" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M70 47 L70 60" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M70 60 L60 75" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M70 60 L80 75" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M70 47 L50 55" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M70 47 L90 55" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M40 55 Q50 40 70 47" fill="none" stroke="#A67C52" stroke-width="1.5"/>
+      </svg>`,
+      'hundred': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <circle cx="50" cy="25" r="8" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 33 L50 45" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 45 L35 75" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 45 L65 75" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 38 L35 45" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 38 L65 45" stroke="#2D2D2D" stroke-width="1.5"/>
+        <line x1="35" y1="45" x2="25" y2="48" stroke="#A67C52" stroke-width="1.5"/>
+        <line x1="65" y1="45" x2="75" y2="48" stroke="#A67C52" stroke-width="1.5"/>
+        <line x1="35" y1="48" x2="25" y2="51" stroke="#A67C52" stroke-width="1.5"/>
+        <line x1="65" y1="48" x2="75" y2="51" stroke="#A67C52" stroke-width="1.5"/>
+      </svg>`,
+      'roll-up': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <circle cx="50" cy="55" r="8" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 63 C50 63 40 68 30 72 C20 76 15 80 15 80" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <path d="M50 63 C50 63 60 68 70 72 C80 76 85 80 85 80" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <path d="M42 55 Q50 45 58 55" fill="none" stroke="#A67C52" stroke-width="1.5"/>
+        <path d="M50 47 L50 35 L65 25" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+      </svg>`,
+      'teaser': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <circle cx="50" cy="45" r="8" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 53 L50 65" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 53 L35 70" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 53 L65 70" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M42 45 L25 30" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M58 45 L75 30" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M35 70 Q50 75 65 70" fill="none" stroke="#A67C52" stroke-width="1" stroke-dasharray="2,2"/>
+      </svg>`,
+      'bridge': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <circle cx="30" cy="45" r="7" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M30 52 L30 65" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M30 65 L22 80" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M30 65 L38 80" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M37 48 Q55 35 73 48" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <path d="M70 80 L78 65 L70 50" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <path d="M30 80 L70 80" stroke="#A67C52" stroke-width="1" stroke-dasharray="2,2"/>
+      </svg>`,
+      'side-kick': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <circle cx="35" cy="35" r="7" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <ellipse cx="50" cy="50" rx="25" ry="12" fill="none" stroke="#2D2D2D" stroke-width="1.5" transform="rotate(-10 50 50)"/>
+        <line x1="70" y1="45" x2="90" y2="40" stroke="#2D2D2D" stroke-width="1.5"/>
+        <line x1="30" y1="55" x2="30" y2="75" stroke="#2D2D2D" stroke-width="1.5"/>
+        <line x1="45" y1="55" x2="45" y2="75" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M75 45 Q85 40 90 42" fill="none" stroke="#A67C52" stroke-width="1"/>
+      </svg>`,
+      'swan-prep': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <ellipse cx="50" cy="75" rx="35" ry="5" fill="#F0EBE3"/>
+        <circle cx="65" cy="45" r="7" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M65 52 L50 70" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M65 52 L80 70" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M58 48 Q45 35 30 40" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <path d="M58 48 Q45 42 35 50" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <path d="M45 70 Q50 60 58 55" fill="none" stroke="#A67C52" stroke-width="1" stroke-dasharray="2,2"/>
+      </svg>`,
+      'standing-balance': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <circle cx="50" cy="20" r="8" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 28 L50 55" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 55 L50 85" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 55 Q65 50 75 60" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <path d="M50 35 Q40 30 30 35" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <path d="M50 35 Q60 30 70 35" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <circle cx="50" cy="85" r="3" fill="#A67C52"/>
+      </svg>`,
+      'childs-pose': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <ellipse cx="50" cy="70" rx="30" ry="8" fill="#F0EBE3"/>
+        <circle cx="35" cy="55" r="7" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M42 55 Q55 50 75 52" stroke="#2D2D2D" stroke-width="1.5" fill="none"/>
+        <path d="M35 62 L25 80" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M35 62 L45 80" stroke="#2D2D2D" stroke-width="1.5"/>
+        <line x1="75" y1="52" x2="90" y2="50" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M28 58 Q20 55 18 50" fill="none" stroke="#A67C52" stroke-width="1" stroke-dasharray="2,2"/>
+      </svg>`,
+      'default': `<svg viewBox="0 0 100 100" class="w-full h-full">
+        <circle cx="50" cy="30" r="10" fill="none" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 40 L50 60" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 60 L35 85" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 60 L65 85" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 45 L35 55" stroke="#2D2D2D" stroke-width="1.5"/>
+        <path d="M50 45 L65 55" stroke="#2D2D2D" stroke-width="1.5"/>
+        <circle cx="50" cy="50" r="25" fill="none" stroke="#A67C52" stroke-width="1" stroke-dasharray="3,3"/>
+      </svg>`
+    };
+
+    // Generate illustration for any exercise
+    function getIllustration(imageKey) {
+      return exerciseIllustrations[imageKey] || exerciseIllustrations['default'];
+    }
+
+    // ========================================
+    // APP STATE
+    // ========================================
+    let currentClass = {
+      name: '',
+      warmup: [],
+      main: [],
+      stretch: []
+    };
+    let savedClasses = JSON.parse(localStorage.getItem('pilatesClasses') || '[]');
+    let selectedExercise = null;
+    let currentFilter = 'all';
+    let draggedItem = null;
+    let draggedFromSection = null;
+
+    // ========================================
+    // DOM ELEMENTS
+    // ========================================
+    const exerciseLibrary = document.getElementById('exerciseLibrary');
+    const searchInput = document.getElementById('searchInput');
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    const warmupSection = document.getElementById('warmupSection');
+    const mainSection = document.getElementById('mainSection');
+    const stretchSection = document.getElementById('stretchSection');
+    const exerciseDetail = document.getElementById('exerciseDetail');
+    const className = document.getElementById('className');
+    const exportBtn = document.getElementById('exportBtn');
+    const exportBtnMobile = document.getElementById('exportBtnMobile');
+    const saveBtn = document.getElementById('saveBtn');
+    const toast = document.getElementById('toast');
+    const toastMessage = document.getElementById('toastMessage');
+
+    // ========================================
+    // RENDER FUNCTIONS
+    // ========================================
+    function renderExerciseLibrary(filter = 'all', search = '') {
+      let filtered = exercises;
+      
+      if (filter !== 'all') {
+        filtered = filtered.filter(e => e.categoria === filter);
+      }
+      
+      if (search) {
+        const searchLower = search.toLowerCase();
+        filtered = filtered.filter(e => 
+          e.nombre.toLowerCase().includes(searchLower) ||
+          e.descripcion.toLowerCase().includes(searchLower) ||
+          e.musculos.some(m => m.toLowerCase().includes(searchLower))
+        );
+      }
+      
+      exerciseLibrary.innerHTML = filtered.map((exercise, index) => `
+        <div class="exercise-card bg-white rounded-xl p-3 cursor-pointer border border-transparent hover:border-accent/30 animate-fadeIn stagger-${Math.min(index % 5 + 1, 4)}" 
+             data-id="${exercise.id}" draggable="true">
+          <div class="flex gap-3">
+            <div class="w-16 h-16 rounded-lg bg-sand flex-shrink-0 flex items-center justify-center overflow-hidden">
+              ${getIllustration(exercise.imagen)}
+            </div>
+            <div class="flex-1 min-w-0">
+              <h4 class="font-medium text-sm truncate">${exercise.nombre}</h4>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-xs px-2 py-0.5 rounded-full ${getCategoryColor(exercise.categoria)}">${getCategoryLabel(exercise.categoria)}</span>
+              </div>
+              <div class="flex items-center gap-2 mt-1.5 text-xs text-charcoal/60">
+                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>${exercise.duracion} min</span>
+                <span class="ml-auto ${getLevelColor(exercise.nivel)}">${exercise.nivel}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      
+      // Add event listeners
+      document.querySelectorAll('.exercise-card').forEach(card => {
+        card.addEventListener('click', () => selectExercise(parseInt(card.dataset.id)));
+        card.addEventListener('dragstart', handleDragStart);
+        card.addEventListener('dragend', handleDragEnd);
+      });
+    }
+
+    function renderClassSection(section, container, sectionName) {
+      if (section.length === 0) {
+        container.innerHTML = `<p class="text-center text-charcoal/40 text-sm py-4">Arrastra ejercicios aqui</p>`;
+        return;
+      }
+      
+      container.innerHTML = section.map((item, index) => `
+        <div class="flex items-center gap-2 p-2 bg-white rounded-lg mb-2 border border-warmgray group animate-slideIn" 
+             data-index="${index}" draggable="true" data-section="${sectionName}">
+          <div class="w-10 h-10 rounded-lg bg-sand flex-shrink-0 flex items-center justify-center overflow-hidden">
+            ${getIllustration(item.imagen)}
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium truncate">${item.nombre}</p>
+            <div class="flex items-center gap-2">
+              <input type="number" value="${item.duration}" min="1" max="15" 
+                     class="w-12 text-xs bg-sand/50 rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-accent/30"
+                     data-index="${index}" data-section="${sectionName}">
+              <span class="text-xs text-charcoal/50">min</span>
+            </div>
+          </div>
+          <button class="w-7 h-7 rounded-lg hover:bg-rose-50 text-charcoal/40 hover:text-rose-500 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  onclick="removeExercise('${sectionName}', ${index})">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      `).join('');
+      
+      // Add event listeners for duration inputs
+      container.querySelectorAll('input[type="number"]').forEach(input => {
+        input.addEventListener('change', (e) => {
+          const index = parseInt(e.target.dataset.index);
+          const section = e.target.dataset.section;
+          const newDuration = Math.max(1, Math.min(15, parseInt(e.target.value) || 1));
+          currentClass[section][index].duration = newDuration;
+          e.target.value = newDuration;
+          updateTimeDisplay();
+        });
+      });
+      
+      // Add drag events for reordering
+      container.querySelectorAll('[draggable="true"]').forEach(item => {
+        item.addEventListener('dragstart', handleSectionDragStart);
+        item.addEventListener('dragend', handleSectionDragEnd);
+        item.addEventListener('dragover', handleSectionDragOver);
+        item.addEventListener('drop', handleSectionDrop);
+      });
+    }
+
+    function renderExerciseDetail(exercise) {
+      if (!exercise) {
+        exerciseDetail.innerHTML = `
+          <div class="flex flex-col items-center justify-center h-full text-center">
+            <div class="w-20 h-20 rounded-2xl bg-sand flex items-center justify-center mb-4">
+              <svg class="w-10 h-10 text-charcoal/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672L13.684 16.6m0 0l-2.51 2.225.569-9.47 5.227 7.917-3.286-.672zM12 2.25V4.5m5.834.166l-1.591 1.591M20.25 10.5H18M7.757 14.743l-1.59 1.59M6 10.5H3.75m4.007-4.243l-1.59-1.59" />
+              </svg>
+            </div>
+            <p class="text-charcoal/40 font-medium">Selecciona un ejercicio</p>
+            <p class="text-charcoal/30 text-sm mt-1">para ver sus detalles</p>
+          </div>
+        `;
+        return;
+      }
+      
+      exerciseDetail.innerHTML = `
+        <div class="animate-fadeIn">
+          <div class="aspect-square rounded-2xl bg-sand flex items-center justify-center mb-4 overflow-hidden">
+            <div class="w-3/4 h-3/4">
+              ${getIllustration(exercise.imagen)}
+            </div>
+          </div>
+          
+          <h3 class="font-display text-xl font-semibold mb-2">${exercise.nombre}</h3>
+          
+          <div class="flex flex-wrap gap-2 mb-4">
+            <span class="text-xs px-3 py-1 rounded-full ${getCategoryColor(exercise.categoria)}">${getCategoryLabel(exercise.categoria)}</span>
+            <span class="text-xs px-3 py-1 rounded-full ${getLevelColor(exercise.nivel)} bg-neutral-100">${exercise.nivel}</span>
+            <span class="text-xs px-3 py-1 rounded-full bg-sand flex items-center gap-1">
+              <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              ${exercise.duracion} min
+            </span>
+          </div>
+          
+          <p class="text-sm text-charcoal/70 mb-4">${exercise.descripcion}</p>
+          
+          <div class="mb-4">
+            <h4 class="text-xs font-semibold text-charcoal/50 uppercase tracking-wide mb-2">Musculos trabajados</h4>
+            <div class="flex flex-wrap gap-1">
+              ${exercise.musculos.map(m => `<span class="text-xs px-2 py-1 bg-accent/10 text-accent rounded-full">${m}</span>`).join('')}
+            </div>
+          </div>
+          
+          <div class="mb-4">
+            <h4 class="text-xs font-semibold text-charcoal/50 uppercase tracking-wide mb-2">Instrucciones</h4>
+            <p class="text-sm text-charcoal/70 leading-relaxed">${exercise.instrucciones}</p>
+          </div>
+          
+          <button class="w-full py-3 bg-charcoal text-cream rounded-xl font-medium text-sm btn-primary flex items-center justify-center gap-2"
+                  onclick="addExerciseToClass(${exercise.id})">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Agregar a la clase
+          </button>
+        </div>
+      `;
+    }
+
+    function updateTimeDisplay() {
+      const warmupTotal = currentClass.warmup.reduce((sum, e) => sum + e.duration, 0);
+      const mainTotal = currentClass.main.reduce((sum, e) => sum + e.duration, 0);
+      const stretchTotal = currentClass.stretch.reduce((sum, e) => sum + e.duration, 0);
+      const total = warmupTotal + mainTotal + stretchTotal;
+      
+      document.getElementById('warmupTime').textContent = warmupTotal;
+      document.getElementById('mainTime').textContent = mainTotal;
+      document.getElementById('stretchTime').textContent = stretchTotal;
+      document.getElementById('totalTime').textContent = total;
+      
+      // Update progress bars (50 min total target)
+      document.getElementById('warmupBar').style.width = `${(warmupTotal / 50) * 100}%`;
+      document.getElementById('mainBar').style.width = `${(mainTotal / 50) * 100}%`;
+      document.getElementById('stretchBar').style.width = `${(stretchTotal / 50) * 100}%`;
+      
+      // Color coding for time status
+      const warmupStatus = warmupTotal === 10 ? 'text-teal-600' : warmupTotal < 10 ? 'text-amber-600' : 'text-rose-600';
+      document.getElementById('warmupTime').className = `text-sm font-semibold ${warmupStatus}`;
+      
+      const mainStatus = mainTotal === 30 ? 'text-teal-600' : mainTotal < 30 ? 'text-amber-600' : 'text-rose-600';
+      document.getElementById('mainTime').className = `text-sm font-semibold ${mainStatus}`;
+      
+      const stretchStatus = stretchTotal === 10 ? 'text-teal-600' : stretchTotal < 10 ? 'text-amber-600' : 'text-rose-600';
+      document.getElementById('stretchTime').className = `text-sm font-semibold ${stretchStatus}`;
+    }
+
+    function renderAllSections() {
+      renderClassSection(currentClass.warmup, warmupSection, 'warmup');
+      renderClassSection(currentClass.main, mainSection, 'main');
+      renderClassSection(currentClass.stretch, stretchSection, 'stretch');
+      updateTimeDisplay();
+    }
+
+    // ========================================
+    // HELPER FUNCTIONS
+    // ========================================
+    function getCategoryColor(cat) {
+      const colors = {
+        'calentamiento': 'bg-amber-100 text-amber-700',
+        'abdominales': 'bg-rose-100 text-rose-700',
+        'columna': 'bg-purple-100 text-purple-700',
+        'piernas': 'bg-blue-100 text-blue-700',
+        'extension': 'bg-orange-100 text-orange-700',
+        'equilibrio': 'bg-teal-100 text-teal-700',
+        'avanzados': 'bg-indigo-100 text-indigo-700',
+        'elongacion': 'bg-green-100 text-green-700'
+      };
+      return colors[cat] || 'bg-neutral-100 text-neutral-700';
+    }
+
+    function getCategoryLabel(cat) {
+      const labels = {
+        'calentamiento': 'Calentamiento',
+        'abdominales': 'Abdominales',
+        'columna': 'Columna',
+        'piernas': 'Piernas',
+        'extension': 'Extension',
+        'equilibrio': 'Equilibrio',
+        'avanzados': 'Avanzados',
+        'elongacion': 'Elongacion'
+      };
+      return labels[cat] || cat;
+    }
+
+    function getLevelColor(level) {
+      const colors = {
+        'Principiante': 'text-green-600',
+        'Intermedio': 'text-amber-600',
+        'Avanzado': 'text-rose-600'
+      };
+      return colors[level] || 'text-neutral-600';
+    }
+
+    function showToast(message) {
+      toastMessage.textContent = message;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3000);
+    }
+
+    // ========================================
+    // EXERCISE FUNCTIONS
+    // ========================================
+    function selectExercise(id) {
+      selectedExercise = exercises.find(e => e.id === id);
+      renderExerciseDetail(selectedExercise);
+    }
+
+    function addExerciseToClass(id) {
+      const exercise = exercises.find(e => e.id === id);
+      if (!exercise) return;
+      
+      const exerciseItem = {
+        ...exercise,
+        duration: exercise.duracion
+      };
+      
+      // Determine which section to add to based on category
+      let targetSection;
+      if (exercise.categoria === 'calentamiento') {
+        targetSection = 'warmup';
+      } else if (exercise.categoria === 'elongacion') {
+        targetSection = 'stretch';
+      } else {
+        targetSection = 'main';
+      }
+      
+      currentClass[targetSection].push(exerciseItem);
+      renderAllSections();
+      showToast(`"${exercise.nombre}" agregado a ${targetSection === 'warmup' ? 'Calentamiento' : targetSection === 'stretch' ? 'Elongacion' : 'Parte Principal'}`);
+    }
+
+    window.removeExercise = function(section, index) {
+      const removed = currentClass[section].splice(index, 1);
+      renderAllSections();
+      if (removed.length) {
+        showToast(`"${removed[0].nombre}" eliminado`);
+      }
+    };
+
+    // ========================================
+    // DRAG AND DROP
+    // ========================================
+    function handleDragStart(e) {
+      draggedItem = exercises.find(ex => ex.id === parseInt(e.target.dataset.id));
+      e.target.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'copy';
+    }
+
+    function handleDragEnd(e) {
+      e.target.classList.remove('dragging');
+      draggedItem = null;
+    }
+
+    function handleSectionDragStart(e) {
+      draggedItem = {
+        index: parseInt(e.target.dataset.index),
+        section: e.target.dataset.section
+      };
+      draggedFromSection = e.target.dataset.section;
+      e.target.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleSectionDragEnd(e) {
+      e.target.classList.remove('dragging');
+      draggedItem = null;
+      draggedFromSection = null;
+    }
+
+    function handleSectionDragOver(e) {
+      e.preventDefault();
+      const target = e.target.closest('[data-section]');
+      if (target && target.classList.contains('drag-over') === false) {
+        document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+        target.classList.add('drag-over');
+      }
+    }
+
+    function handleSectionDrop(e) {
+      e.preventDefault();
+      const target = e.target.closest('[data-section]');
+      if (!target) return;
+      
+      const targetSection = target.dataset.section;
+      
+      // Moving within sections
+      if (typeof draggedItem === 'object' && draggedItem.index !== undefined) {
+        const fromSection = draggedItem.section;
+        const fromIndex = draggedItem.index;
+        
+        if (fromSection === targetSection) {
+          // Reordering within same section
+          const items = currentClass[fromSection];
+          const [movedItem] = items.splice(fromIndex, 1);
+          const rect = target.getBoundingClientRect();
+          const y = e.clientY - rect.top;
+          const newIndex = Math.floor(y / 60);
+          items.splice(Math.min(newIndex, items.length), 0, movedItem);
+        } else {
+          // Moving between sections
+          const [movedItem] = currentClass[fromSection].splice(fromIndex, 1);
+          currentClass[targetSection].push(movedItem);
+        }
+      } else if (draggedItem && draggedItem.id) {
+        // Adding from library
+        const exerciseItem = {
+          ...draggedItem,
+          duration: draggedItem.duracion
+        };
+        currentClass[targetSection].push(exerciseItem);
+        showToast(`"${draggedItem.nombre}" agregado`);
+      }
+      
+      document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+      renderAllSections();
+    }
+
+    // Setup drop zones
+    [warmupSection, mainSection, stretchSection].forEach(section => {
+      section.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        section.classList.add('drag-over');
+      });
+      section.addEventListener('dragleave', () => {
+        section.classList.remove('drag-over');
+      });
+      section.addEventListener('drop', handleSectionDrop);
+    });
+
+    // ========================================
+    // SAVE / LOAD CLASSES
+    // ========================================
+    function saveClass() {
+      const name = className.value.trim() || `Clase ${new Date().toLocaleDateString('es-ES')}`;
+      const classData = {
+        id: Date.now(),
+        name: name,
+        date: new Date().toISOString(),
+        warmup: [...currentClass.warmup],
+        main: [...currentClass.main],
+        stretch: [...currentClass.stretch]
+      };
+      
+      savedClasses.unshift(classData);
+      localStorage.setItem('pilatesClasses', JSON.stringify(savedClasses));
+      showToast('Clase guardada correctamente');
+    }
+
+    function loadClass(classData) {
+      className.value = classData.name;
+      currentClass.warmup = [...classData.warmup];
+      currentClass.main = [...classData.main];
+      currentClass.stretch = [...classData.stretch];
+      renderAllSections();
+      showToast('Clase cargada');
+    }
+
+    window.deleteClass = function(id) {
+      savedClasses = savedClasses.filter(c => c.id !== id);
+      localStorage.setItem('pilatesClasses', JSON.stringify(savedClasses));
+      renderSavedClasses();
+      showToast('Clase eliminada');
+    };
+
+    function renderSavedClasses() {
+      const container = document.getElementById('savedClassesList');
+      if (savedClasses.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12">
+            <div class="w-16 h-16 rounded-2xl bg-sand flex items-center justify-center mx-auto mb-4">
+              <svg class="w-8 h-8 text-charcoal/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+              </svg>
+            </div>
+            <p class="text-charcoal/50 font-medium">No hay clases guardadas</p>
+            <p class="text-charcoal/40 text-sm mt-1">Crea tu primera clase</p>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = savedClasses.map(c => `
+        <div class="p-4 bg-sand/50 rounded-xl mb-3 group">
+          <div class="flex items-start justify-between">
+            <div>
+              <h4 class="font-medium">${c.name}</h4>
+              <p class="text-xs text-charcoal/50 mt-1">${new Date(c.date).toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+              <div class="flex gap-2 mt-2 text-xs text-charcoal/60">
+                <span>${c.warmup.length + c.main.length + c.stretch.length} ejercicios</span>
+                <span class="text-charcoal/30">|</span>
+                <span>${c.warmup.reduce((s,e) => s + e.duration, 0) + c.main.reduce((s,e) => s + e.duration, 0) + c.stretch.reduce((s,e) => s + e.duration, 0)} min</span>
+              </div>
+            </div>
+            <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button onclick="loadClass(savedClasses.find(cl => cl.id === ${c.id}))" class="w-8 h-8 rounded-lg hover:bg-white flex items-center justify-center text-accent">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                </svg>
+              </button>
+              <button onclick="deleteClass(${c.id})" class="w-8 h-8 rounded-lg hover:bg-white flex items-center justify-center text-rose-500">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ========================================
+    // PDF EXPORT
+    // ========================================
+    async function exportToPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      
+      const classNameValue = className.value.trim() || 'Clase de Pilates';
+      const date = new Date().toLocaleDateString('es-ES', { 
+        weekday: 'long', 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      });
+      
+      // Title
+      doc.setFontSize(24);
+      doc.setFont('helvetica', 'bold');
+      doc.text(classNameValue, 105, 25, { align: 'center' });
+      
+      // Date
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(128);
+      doc.text(date, 105, 35, { align: 'center' });
+      
+      // Stats
+      const warmupTotal = currentClass.warmup.reduce((s, e) => s + e.duration, 0);
+      const mainTotal = currentClass.main.reduce((s, e) => s + e.duration, 0);
+      const stretchTotal = currentClass.stretch.reduce((s, e) => s + e.duration, 0);
+      const totalTime = warmupTotal + mainTotal + stretchTotal;
+      const totalExercises = currentClass.warmup.length + currentClass.main.length + currentClass.stretch.length;
+      
+      doc.setTextColor(60);
+      doc.text(`${totalExercises} ejercicios  |  ${totalTime} minutos`, 105, 45, { align: 'center' });
+      
+      let y = 60;
+      
+      // Warmup Section
+      if (currentClass.warmup.length > 0) {
+        doc.setFillColor(254, 243, 199);
+        doc.rect(15, y - 5, 180, 8, 'F');
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(180, 83, 9);
+        doc.text(`ENTRADA EN CALOR (${warmupTotal} min)`, 20, y);
+        y += 12;
+        
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(60);
+        currentClass.warmup.forEach((ex, i) => {
+          doc.setFontSize(10);
+          doc.text(`${i + 1}. ${ex.nombre}`, 25, y);
+          doc.setFontSize(9);
+          doc.setTextColor(120);
+          doc.text(`${ex.duration} min`, 170, y);
+          doc.setTextColor(60);
+          y += 6;
+          doc.setFontSize(8);
+          doc.setTextColor(100);
+          const desc = doc.splitTextToSize(ex.descripcion, 160);
+          doc.text(desc, 30, y);
+          y += desc.length * 4 + 4;
+          doc.setTextColor(60);
+        });
+        y += 8;
+      }
+      
+      // Main Section
+      if (currentClass.main.length > 0) {
+        doc.setFillColor(255, 228, 230);
+        doc.rect(15, y - 5, 180, 8, 'F');
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(190, 24, 93);
+        doc.text(`PARTE PRINCIPAL (${mainTotal} min)`, 20, y);
+        y += 12;
+        
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(60);
+        currentClass.main.forEach((ex, i) => {
+          if (y > 270) {
+            doc.addPage();
+            y = 20;
+          }
+          doc.setFontSize(10);
+          doc.text(`${i + 1}. ${ex.nombre}`, 25, y);
+          doc.setFontSize(9);
+          doc.setTextColor(120);
+          doc.text(`${ex.duration} min`, 170, y);
+          doc.setTextColor(60);
+          y += 6;
+          doc.setFontSize(8);
+          doc.setTextColor(100);
+          const desc = doc.splitTextToSize(ex.descripcion, 160);
+          doc.text(desc, 30, y);
+          y += desc.length * 4 + 4;
+          doc.setTextColor(60);
+        });
+        y += 8;
+      }
+      
+      // Stretch Section
+      if (currentClass.stretch.length > 0) {
+        if (y > 250) {
+          doc.addPage();
+          y = 20;
+        }
+        doc.setFillColor(204, 251, 241);
+        doc.rect(15, y - 5, 180, 8, 'F');
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(13, 148, 136);
+        doc.text(`ELONGACION (${stretchTotal} min)`, 20, y);
+        y += 12;
+        
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(60);
+        currentClass.stretch.forEach((ex, i) => {
+          if (y > 270) {
+            doc.addPage();
+            y = 20;
+          }
+          doc.setFontSize(10);
+          doc.text(`${i + 1}. ${ex.nombre}`, 25, y);
+          doc.setFontSize(9);
+          doc.setTextColor(120);
+          doc.text(`${ex.duration} min`, 170, y);
+          doc.setTextColor(60);
+          y += 6;
+          doc.setFontSize(8);
+          doc.setTextColor(100);
+          const desc = doc.splitTextToSize(ex.descripcion, 160);
+          doc.text(desc, 30, y);
+          y += desc.length * 4 + 4;
+          doc.setTextColor(60);
+        });
+      }
+      
+      // Footer
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(150);
+        doc.text('Pilates Class Builder', 105, 290, { align: 'center' });
+        doc.text(`Pagina ${i} de ${pageCount}`, 105, 294, { align: 'center' });
+      }
+      
+      doc.save(`${classNameValue.replace(/\s+/g, '_')}.pdf`);
+      showToast('PDF exportado correctamente');
+    }
+
+    // ========================================
+    // EVENT LISTENERS
+    // ========================================
+    searchInput.addEventListener('input', (e) => {
+      renderExerciseLibrary(currentFilter, e.target.value);
+    });
+
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach(b => b.classList.remove('active', 'bg-charcoal', 'text-cream'));
+        filterBtns.forEach(b => b.classList.add('bg-sand', 'text-charcoal'));
+        btn.classList.remove('bg-sand', 'text-charcoal');
+        btn.classList.add('active', 'bg-charcoal', 'text-cream');
+        currentFilter = btn.dataset.category;
+        renderExerciseLibrary(currentFilter, searchInput.value);
+      });
+    });
+
+    // Initialize filter button styles
+    filterBtns.forEach(btn => {
+      if (btn.classList.contains('active')) {
+        btn.classList.add('bg-charcoal', 'text-cream');
+      } else {
+        btn.classList.add('bg-sand', 'text-charcoal');
+      }
+    });
+
+    saveBtn.addEventListener('click', saveClass);
+    exportBtn.addEventListener('click', exportToPDF);
+    exportBtnMobile.addEventListener('click', exportToPDF);
+
+    // Modal
+    const savedModal = document.getElementById('savedModal');
+    const modalContent = document.getElementById('modalContent');
+    const closeModal = document.getElementById('closeModal');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+
+    function openModal() {
+      savedModal.classList.remove('hidden');
+      setTimeout(() => {
+        modalContent.classList.remove('translate-x-full');
+      }, 10);
+      renderSavedClasses();
+    }
+
+    function closeModalFn() {
+      modalContent.classList.add('translate-x-full');
+      setTimeout(() => {
+        savedModal.classList.add('hidden');
+      }, 300);
+    }
+
+    closeModal.addEventListener('click', closeModalFn);
+    modalBackdrop.addEventListener('click', closeModalFn);
+
+    // Add saved classes button to header
+    document.querySelector('header .flex.items-center.gap-3').insertAdjacentHTML('afterbegin', `
+      <button id="savedBtn" class="flex items-center gap-2 px-3 py-2 hover:bg-sand rounded-lg transition-colors">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+        </svg>
+        <span class="hidden sm:inline text-sm font-medium">Guardadas</span>
+      </button>
+    `);
+
+    document.getElementById('savedBtn').addEventListener('click', openModal);
+
+    // ========================================
+    // INITIALIZE
+    // ========================================
+    renderExerciseLibrary();
+    renderAllSections();
+
+    // Add keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModalFn();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        saveClass();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
+        e.preventDefault();
+        exportToPDF();
+      }
+    });
+  </script>
+</body>
+</html>
